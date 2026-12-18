@@ -13,7 +13,7 @@
    ```
 
 4. В `supabase-config.js` укажи **Project URL** и **publishable/anon key** из **Project Settings → API**. Эти значения используются браузером и не являются секретами; никогда не указывай здесь `service_role` key или ключ Gemini.
-5. Получи Gemini API key в Google AI Studio. Добавь его как secret `GEMINI_API_KEY` в **Project Settings → Edge Functions → Secrets**. Не добавляй этот ключ в GitHub, код страницы или чат. Процессор использует `gemini-2.5-flash`; при необходимости модель можно переопределить secret-переменной `GEMINI_MODEL`.
+5. Получи Gemini API key в Google AI Studio. Добавь его как secret `GEMINI_API_KEY` в **Project Settings → Edge Functions → Secrets**. Не добавляй этот ключ в GitHub, код страницы или чат. Процессор использует `gemini-3.5-flash-lite`; при необходимости модель можно переопределить secret-переменной `GEMINI_MODEL`.
 6. Установи Supabase CLI, войди в аккаунт и привяжи проект:
 
    ```sh
