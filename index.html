@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101310" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23b9f36a'/%3E%3Ctext x='14' y='46' font-size='42' font-family='sans-serif' font-weight='700' fill='%23141810'%3Eс.%3C/text%3E%3C/svg%3E" />
+    <title>Своё — личная библиотека</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Своё — главная">
+          <span class="brand-mark">с.</span>
+          <span class="brand-name">своё<span>.</span></span>
+        </a>
+
+        <div class="side-label">ТВОЯ БИБЛИОТЕКА</div>
+        <nav class="main-nav" aria-label="Категории">
+          <button class="nav-item active" data-category="all">
+            <span class="nav-icon">◫</span>Все находки
+            <span class="nav-count" id="all-count">0</span>
+          </button>
+          <button class="nav-item" data-category="recipes">
+            <span class="nav-icon">♨</span>Рецепты
+            <span class="nav-count" id="recipes-count">0</span>
+          </button>
+          <button class="nav-item" data-category="movies">
+            <span class="nav-icon">▹</span>Фильмы
+            <span class="nav-count" id="movies-count">0</span>
+          </button>
+          <button class="nav-item" data-category="other">
+            <span class="nav-icon">✳</span>Другое
+            <span class="nav-count" id="other-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="private-note">
+            <span class="private-icon">✦</span>
+            <div>
+              <strong>Только для тебя</strong>
+              <small>Личная библиотека</small>
+            </div>
+          </div>
+          <div class="sidebar-foot">Сохраняй то, что хочется помнить.</div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="breadcrumb">МОЁ ПРОСТРАНСТВО <span>/</span> <b id="crumb-category">Все находки</b></div>
+          <div class="top-actions">
+            <label class="search-box">
+              <span aria-hidden="true">⌕</span>
+              <input id="search-input" type="search" placeholder="Найти в библиотеке..." />
+              <kbd>⌘ K</kbd>
+            </label>
+            <button class="avatar" aria-label="Личная библиотека">С</button>
+          </div>
+        </header>
+
+        <section class="page">
+          <div class="welcome-row">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-dot"></span>ТВОЁ МЕСТО ДЛЯ ХОРОШИХ ИДЕЙ</div>
+              <h1 id="page-title">Всё, что хочется сохранить.</h1>
+              <p class="page-subtitle">Рецепты, фильмы и другие находки — в одном уютном месте.</p>
+            </div>
+            <button class="btn primary add-button" id="open-add">
+              <span aria-hidden="true">＋</span> Добавить находку
+            </button>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-card">
+              <span class="stat-icon green">◫</span>
+              <div><strong id="stat-total">0</strong><small>сохранено</small></div>
+            </div>
+            <div class="stat-card">
+              <span class="stat-icon peach">♨</span>
+              <div><strong id="stat-recipes">0</strong><small>рецептов</small></div>
+            </div>
+            <div class="stat-card">
+              <span class="stat-icon lilac">▹</span>
+              <div><strong id="stat-movies">0</strong><small>фильмов в планах</small></div>
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <div>
+              <h2 id="list-title">Недавно добавлено</h2>
+              <p id="list-description">Твои сохранённые находки, всегда под рукой.</p>
+            </div>
+            <button class="sort-button" id="sort-button">Сначала новые <span>⌄</span></button>
+          </div>
+
+          <div class="card-grid" id="card-grid" aria-live="polite"></div>
+          <div class="empty-state hidden" id="empty-state">
+            <div class="empty-illustration">✳</div>
+            <h2 id="empty-title">Пока здесь пусто</h2>
+            <p id="empty-description">Сохрани первую находку — и она будет ждать тебя здесь.</p>
+            <button class="btn primary" id="empty-add">＋ Добавить находку</button>
+          </div>
+          <footer class="page-footer"><span>своё.</span> Маленькая библиотека важных вещей.</footer>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="add-dialog" id="add-dialog">
+      <form class="dialog-content" id="add-form">
+        <div class="dialog-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span>НОВАЯ НАХОДКА</div>
+            <h2>Сохраним это.</h2>
+          </div>
+          <button class="icon-button" type="button" id="close-dialog" aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-hint">Вставь текст или добавь скриншот. Категорию можно выбрать самому.</p>
+
+        <label class="field-label" for="entry-text">Текст или ссылка</label>
+        <textarea id="entry-text" rows="6" placeholder="Вставь сюда рецепт, название фильма, ссылку или любую заметку..."></textarea>
+
+        <div class="form-row">
+          <label class="field-wrap">
+            <span class="field-label">Категория</span>
+            <select id="entry-category">
+              <option value="auto">Определить автоматически</option>
+              <option value="recipes">Рецепты</option>
+              <option value="movies">Фильмы · хочу посмотреть</option>
+              <option value="other">Другое</option>
+            </select>
+          </label>
+          <label class="field-wrap">
+            <span class="field-label">Изображение <span class="optional">необязательно</span></span>
+            <span class="file-picker">
+              <span>＋</span><span id="file-name">Прикрепить скриншот</span>
+              <input id="entry-image" type="file" accept="image/*" />
+            </span>
+          </label>
+        </div>
+        <div class="image-preview hidden" id="image-preview-wrap">
+          <img id="image-preview" alt="Предпросмотр вложенного изображения" />
+          <button type="button" class="remove-image" id="remove-image">Убрать изображение</button>
+        </div>
+        <p class="prototype-note">Пока это прототип: автоматическая сортировка работает по ключевым словам. Распознавание скриншотов и ИИ добавим следующим этапом.</p>
+        <div class="dialog-actions">
+          <button class="btn secondary" type="button" id="cancel-dialog">Отмена</button>
+          <button class="btn primary" type="submit">Сохранить находку <span>→</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="detail-dialog" id="detail-dialog">
+      <div class="detail-content">
+        <button class="icon-button detail-close" type="button" id="close-detail" aria-label="Закрыть">×</button>
+        <div id="detail-body"></div>
+      </div>
+    </dialog>
+  </body>
+</html>
