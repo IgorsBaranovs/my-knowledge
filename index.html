@@ -13,10 +13,33 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="cloud-app.js" defer></script>
   </head>
   <body>
-    <div class="app-shell">
+    <section class="auth-screen" id="auth-screen">
+      <div class="auth-card">
+        <a class="brand auth-brand" href="#" aria-label="Своё">
+          <span class="brand-mark">с.</span>
+          <span class="brand-name">своё<span>.</span></span>
+        </a>
+        <div class="eyebrow"><span class="eyebrow-dot"></span>ТВОЯ ЛИЧНАЯ БИБЛИОТЕКА</div>
+        <h1>Всё важное — с тобой.</h1>
+        <p class="auth-description">Войди, чтобы хранить находки в облаке и открывать их с любого устройства.</p>
+        <form id="auth-form">
+          <label class="field-label" for="auth-email">Электронная почта</label>
+          <input class="auth-input" id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+          <label class="field-label" for="auth-password">Пароль</label>
+          <input class="auth-input" id="auth-password" type="password" autocomplete="current-password" minlength="8" required placeholder="Не менее 8 символов" />
+          <button class="btn primary auth-submit" id="auth-submit" type="submit">Войти</button>
+        </form>
+        <p class="auth-help">Создание аккаунтов отключено: это личная библиотека.</p>
+        <p class="auth-message" id="auth-message" role="status"></p>
+      </div>
+    </section>
+
+    <div class="app-shell hidden" id="app-shell">
       <aside class="sidebar">
         <a class="brand" href="#" aria-label="Своё — главная">
           <span class="brand-mark">с.</span>
@@ -64,7 +87,7 @@
               <input id="search-input" type="search" placeholder="Найти в библиотеке..." />
               <kbd>⌘ K</kbd>
             </label>
-            <button class="avatar" aria-label="Личная библиотека">С</button>
+            <button class="account-button" id="sign-out" type="button">Выйти</button>
           </div>
         </header>
 
@@ -103,6 +126,7 @@
             <button class="sort-button" id="sort-button">Сначала новые <span>⌄</span></button>
           </div>
 
+          <div class="status-banner hidden" id="load-status" role="status"></div>
           <div class="card-grid" id="card-grid" aria-live="polite"></div>
           <div class="empty-state hidden" id="empty-state">
             <div class="empty-illustration">✳</div>
@@ -124,21 +148,12 @@
           </div>
           <button class="icon-button" type="button" id="close-dialog" aria-label="Закрыть">×</button>
         </div>
-        <p class="dialog-hint">Вставь текст или добавь скриншот. Категорию можно выбрать самому.</p>
+        <p class="dialog-hint">Вставь текст, ссылку или скриншот. ИИ распознает материал и соберёт карточку — её можно проверить перед сохранением.</p>
 
         <label class="field-label" for="entry-text">Текст или ссылка</label>
         <textarea id="entry-text" rows="6" placeholder="Вставь сюда рецепт, название фильма, ссылку или любую заметку..."></textarea>
 
         <div class="form-row">
-          <label class="field-wrap">
-            <span class="field-label">Категория</span>
-            <select id="entry-category">
-              <option value="auto">Определить автоматически</option>
-              <option value="recipes">Рецепты</option>
-              <option value="movies">Фильмы · хочу посмотреть</option>
-              <option value="other">Другое</option>
-            </select>
-          </label>
           <label class="field-wrap">
             <span class="field-label">Изображение <span class="optional">необязательно</span></span>
             <span class="file-picker">
@@ -151,10 +166,32 @@
           <img id="image-preview" alt="Предпросмотр вложенного изображения" />
           <button type="button" class="remove-image" id="remove-image">Убрать изображение</button>
         </div>
-        <p class="prototype-note">Пока это прототип: автоматическая сортировка работает по ключевым словам. Распознавание скриншотов и ИИ добавим следующим этапом.</p>
+        <div class="ai-preview hidden" id="ai-preview">
+          <div class="preview-heading"><span class="eyebrow"><span class="eyebrow-dot"></span>ПРЕДПРОСМОТР КАРТОЧКИ</span><span class="ai-badge">✦ Gemini</span></div>
+          <label class="field-label" for="preview-category">Категория</label>
+          <select id="preview-category">
+            <option value="recipes">Рецепты</option>
+            <option value="movies">Фильмы · хочу посмотреть</option>
+            <option value="other">Другое</option>
+          </select>
+          <label class="field-label preview-label" for="preview-title">Заголовок</label>
+          <input class="preview-input" id="preview-title" maxlength="120" />
+          <label class="field-label preview-label" for="preview-summary">Кратко</label>
+          <textarea id="preview-summary" rows="3" maxlength="500"></textarea>
+          <label class="field-label preview-label" for="preview-details">Подробности <span class="optional">по одной на строку</span></label>
+          <textarea id="preview-details" rows="5" placeholder="Например: Ингредиенты — ...&#10;Приготовление — ..."></textarea>
+          <article class="card-preview" id="card-preview">
+            <span class="category-pill" id="preview-pill">♨ Рецепт</span>
+            <h3 id="preview-card-title">Название карточки</h3>
+            <p id="preview-card-summary"></p>
+            <ul id="preview-card-details"></ul>
+          </article>
+        </div>
+        <p class="prototype-note" id="ai-status" role="status">Для обработки текстов и изображений используется Gemini. Перед сохранением можно поправить результат.</p>
         <div class="dialog-actions">
           <button class="btn secondary" type="button" id="cancel-dialog">Отмена</button>
-          <button class="btn primary" type="submit">Сохранить находку <span>→</span></button>
+          <button class="btn secondary" id="analyze-button" type="button">✦ Подготовить карточку</button>
+          <button class="btn primary hidden" id="save-button" type="submit">Сохранить в облако <span>→</span></button>
         </div>
       </form>
     </dialog>

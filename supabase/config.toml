@@ -1,0 +1,4 @@
+project_id = "svoe-library"
+
+[functions.process-item]
+verify_jwt = true
