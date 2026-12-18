@@ -16,6 +16,8 @@ create table if not exists public.items (
 alter table public.items add column if not exists legacy_id text;
 alter table public.items enable row level security;
 
+grant select, insert, update, delete on table public.items to authenticated;
+
 drop policy if exists "Users can view their own items" on public.items;
 create policy "Users can view their own items"
   on public.items for select to authenticated
