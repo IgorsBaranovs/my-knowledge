@@ -143,8 +143,8 @@
       <form class="dialog-content" id="add-form">
         <div class="dialog-heading">
           <div>
-            <div class="eyebrow"><span class="eyebrow-dot"></span>НОВАЯ НАХОДКА</div>
-            <h2>Сохраним это.</h2>
+            <div class="eyebrow" id="dialog-eyebrow"><span class="eyebrow-dot"></span>НОВАЯ НАХОДКА</div>
+            <h2 id="dialog-title">Сохраним это.</h2>
           </div>
           <button class="icon-button" type="button" id="close-dialog" aria-label="Закрыть">×</button>
         </div>
@@ -155,7 +155,7 @@
 
         <div class="form-row">
           <label class="field-wrap">
-            <span class="field-label">Изображение <span class="optional">необязательно</span></span>
+            <span class="field-label">Скриншот <span class="optional">необязательно — карточка может быть только текстовой</span></span>
             <span class="file-picker">
               <span>＋</span><span id="file-name">Прикрепить скриншот</span>
               <input id="entry-image" type="file" accept="image/*" />
@@ -178,12 +178,15 @@
           <input class="preview-input" id="preview-title" maxlength="120" />
           <label class="field-label preview-label" for="preview-summary">Кратко</label>
           <textarea id="preview-summary" rows="3" maxlength="500"></textarea>
+          <label class="field-label preview-label" for="preview-tags">Теги <span class="optional">через запятую</span></label>
+          <input class="preview-input" id="preview-tags" maxlength="240" />
           <label class="field-label preview-label" for="preview-details">Подробности <span class="optional">по одной на строку</span></label>
           <textarea id="preview-details" rows="5" placeholder="Например: Ингредиенты — ...&#10;Приготовление — ..."></textarea>
           <article class="card-preview" id="card-preview">
             <span class="category-pill" id="preview-pill">♨ Рецепт</span>
             <h3 id="preview-card-title">Название карточки</h3>
             <p id="preview-card-summary"></p>
+            <p class="card-preview-tags" id="preview-card-tags"></p>
             <ul id="preview-card-details"></ul>
           </article>
         </div>

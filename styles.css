@@ -209,8 +209,11 @@ h1 { margin: 12px 0 7px; font: 700 clamp(25px, 3vw, 34px)/1.2 Manrope, sans-seri
 .item-card h3 { margin: 0 0 7px; overflow: hidden; font: 700 15px/1.35 Manrope, sans-serif; letter-spacing: -.25px; text-overflow: ellipsis; }
 .card-description { display: -webkit-box; min-height: 34px; margin: 0; overflow: hidden; color: #9ca398; font-size: 11px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .card-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 11px; border-top: 1px solid #252b24; }
+.card-actions { display: flex; align-items: center; gap: 7px; }
 .card-tag { color: #858e82; font-size: 9px; }
 .open-card { padding: 3px 0 3px 8px; color: var(--green); background: transparent; border: 0; font-size: 10px; font-weight: 600; }
+.delete-card { padding: 3px 0; color: #d78a7f; background: transparent; border: 0; font-size: 10px; }
+.delete-card:hover { color: #ff9a8b; }
 .attachment-mark { color: #8f988a; font-size: 10px; }
 
 .empty-state { padding: 65px 20px; text-align: center; }
@@ -255,6 +258,7 @@ select { height: 38px; padding: 0 10px; font-size: 10px; }
 .card-preview { margin-top: 14px; padding: 14px; background: #191e19; border: 1px solid #30372f; border-radius: 9px; }
 .card-preview h3 { margin: 10px 0 6px; font: 700 14px/1.35 Manrope, sans-serif; }
 .card-preview p { margin: 0; color: #a7afa3; font-size: 10px; line-height: 1.55; }
+.card-preview .card-preview-tags { margin-top: 8px; color: #899482; font-size: 9px; }
 .card-preview ul { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
 .card-preview li { color: #c2c9bd; font-size: 10px; line-height: 1.45; }
 .card-preview li b { color: var(--green); font-weight: 600; }
@@ -264,6 +268,9 @@ select { height: 38px; padding: 0 10px; font-size: 10px; }
 .detail-dialog { width: min(600px, calc(100vw - 28px)); max-width: none; }
 .detail-close { position: absolute; top: 16px; right: 16px; }
 .detail-content { padding: 28px; }
+.detail-actions { display: flex; gap: 8px; margin-top: 22px; padding-top: 14px; border-top: 1px solid #2b312a; }
+.btn.danger { color: #ef9a8f; background: #291d1b; border-color: #49302c; }
+.btn.danger:hover { background: #382220; }
 .detail-content h2 { max-width: calc(100% - 35px); margin: 14px 0 10px; font: 700 23px/1.25 Manrope, sans-serif; }
 .detail-summary { color: #c3c9bf; font-size: 12px; line-height: 1.7; white-space: pre-wrap; }
 .original-text { margin-top: 18px; color: #9da69a; font-size: 11px; }
@@ -318,6 +325,9 @@ select { height: 38px; padding: 0 10px; font-size: 10px; }
   .dialog-actions .btn { flex: 1; padding: 0 10px; font-size: 10px; }
   .dialog-actions { flex-wrap: wrap; }
   .dialog-actions #cancel-dialog { flex: 0 0 100%; }
+  .card-actions { gap: 5px; }
+  .card-actions .open-card, .delete-card { font-size: 9px; }
+  .detail-actions .btn { flex: 1; padding: 0 9px; font-size: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

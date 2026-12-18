@@ -29,6 +29,8 @@ let activeCategory = "all";
 let sortNewestFirst = true;
 let preparedCard;
 let pendingImageData;
+let editingItemId;
+let removeExistingImage = false;
 let loadSequence = 0;
 
 function isConfigured() {
@@ -148,6 +150,7 @@ async function refreshItems() {
     details: Array.isArray(row.detail_sections) ? row.detail_sections : [],
     tags: Array.isArray(row.tags) ? row.tags : [],
     sourceUrl: row.source_url ?? "",
+    imagePath: row.image_path ?? "",
     image: imageUrls.get(row.id) ?? "",
     date: row.created_at,
   }));
@@ -265,6 +268,10 @@ function renderCard(item) {
   const sections = item.details.slice(0, 3).map((detail) => `
     <li><b>${escapeHtml(detail.label)}</b>${detail.value ? ` — ${escapeHtml(detail.value)}` : ""}</li>
   `).join("");
+  const actions = `
+    <button class="open-card" type="button" data-edit-item="${escapeHtml(item.id)}" aria-label="Редактировать ${escapeHtml(item.title)}">Изменить</button>
+    <button class="delete-card" type="button" data-delete-item="${escapeHtml(item.id)}" aria-label="Удалить ${escapeHtml(item.title)}">Удалить</button>
+  `;
 
   return `
     <article class="item-card">
@@ -279,7 +286,7 @@ function renderCard(item) {
         ${sections ? `<ul class="item-details">${sections}</ul>` : ""}
         <div class="card-meta">
           <span class="card-tag">${item.image ? '<span class="attachment-mark">▧ Скриншот · </span>' : ""}${tags}</span>
-          <button class="open-card" type="button" data-open-item="${escapeHtml(item.id)}">Открыть <span>→</span></button>
+          <div class="card-actions">${actions}<button class="open-card" type="button" data-open-item="${escapeHtml(item.id)}">Открыть <span>→</span></button></div>
         </div>
       </div>
     </article>
@@ -328,10 +335,16 @@ function resetDraft() {
   addForm.reset();
   preparedCard = undefined;
   pendingImageData = undefined;
+  editingItemId = undefined;
+  removeExistingImage = false;
+  document.querySelector("#entry-text").readOnly = false;
+  document.querySelector("#dialog-title").textContent = "Сохраним это.";
+  document.querySelector("#dialog-eyebrow").textContent = "НОВАЯ НАХОДКА";
   document.querySelector("#file-name").textContent = "Прикрепить скриншот";
   document.querySelector("#image-preview-wrap").classList.add("hidden");
   aiPreview.classList.add("hidden");
   saveButton.classList.add("hidden");
+  saveButton.innerHTML = "Сохранить в облако <span>→</span>";
   analyzeButton.classList.remove("hidden");
   analyzeButton.disabled = false;
   aiStatus.textContent = "Для обработки текстов и изображений используется Gemini. Перед сохранением можно поправить результат.";
@@ -349,15 +362,23 @@ function updateCardPreview() {
   const details = categoryDetails[document.querySelector("#preview-category").value] ?? categoryDetails.other;
   const title = document.querySelector("#preview-title").value.trim() || "Новая находка";
   const summary = document.querySelector("#preview-summary").value.trim();
+  const tags = parseTags(document.querySelector("#preview-tags").value);
   const sections = parseDetailLines(document.querySelector("#preview-details").value);
   const pill = document.querySelector("#preview-pill");
   pill.className = `category-pill ${details.className}`;
   pill.textContent = `${details.icon} ${details.label}`;
   document.querySelector("#preview-card-title").textContent = title;
   document.querySelector("#preview-card-summary").textContent = summary;
+  document.querySelector("#preview-card-tags").textContent = tags.join(" · ");
   document.querySelector("#preview-card-details").innerHTML = sections.map((section) => (
     `<li><b>${escapeHtml(section.label)}</b>${section.value ? ` — ${escapeHtml(section.value)}` : ""}</li>`
   )).join("");
+}
+
+function parseTags(value) {
+  return [...new Set(value.split(/[,\n]/).map((tag) => tag.trim()).filter(Boolean))]
+    .slice(0, 5)
+    .map((tag) => tag.slice(0, 40));
 }
 
 function parseDetailLines(value) {
@@ -380,6 +401,7 @@ function updatePreparedCard(card) {
   document.querySelector("#preview-category").value = card.category;
   document.querySelector("#preview-title").value = card.title;
   document.querySelector("#preview-summary").value = card.summary;
+  document.querySelector("#preview-tags").value = card.tags.join(", ");
   document.querySelector("#preview-details").value = card.details
     .map((detail) => `${detail.label} — ${detail.value}`)
     .join("\n");
@@ -461,12 +483,18 @@ async function savePreparedCard(event) {
   event.preventDefault();
   if (!preparedCard || !currentUser) return;
   saveButton.disabled = true;
-  aiStatus.textContent = "Сохраняю карточку и изображение в облако…";
+  aiStatus.textContent = editingItemId ? "Сохраняю изменения…" : "Сохраняю карточку и изображение в облако…";
   aiStatus.classList.remove("status-error");
 
-  let imagePath = "";
+  let uploadedImagePath = "";
   try {
-    imagePath = await uploadImage(entryImage.files?.[0]);
+    uploadedImagePath = await uploadImage(entryImage.files?.[0]);
+    const existingItem = editingItemId ? items.find((item) => item.id === editingItemId) : undefined;
+    if (editingItemId && !existingItem) {
+      throw new Error("Карточка больше не найдена. Обнови библиотеку и попробуй снова.");
+    }
+    const imagePath = uploadedImagePath
+      || (removeExistingImage ? "" : existingItem?.imagePath ?? "");
     const card = {
       user_id: currentUser.id,
       category: document.querySelector("#preview-category").value,
@@ -474,26 +502,46 @@ async function savePreparedCard(event) {
       summary: document.querySelector("#preview-summary").value.trim().slice(0, 500),
       source_text: entryText.value.trim(),
       detail_sections: parseDetailLines(document.querySelector("#preview-details").value),
-      tags: preparedCard.tags,
+      tags: parseTags(document.querySelector("#preview-tags").value),
       source_url: preparedCard.sourceUrl || null,
       image_path: imagePath || null,
     };
     if (!card.title) throw new Error("У карточки должен быть заголовок.");
 
-    const { error } = await client.from("items").insert(card);
-    if (error) throw error;
+    const result = editingItemId
+      ? await client.from("items").update(card)
+        .eq("id", editingItemId)
+        .eq("user_id", currentUser.id)
+        .select("id")
+        .maybeSingle()
+      : await client.from("items").insert(card);
+    if (result.error) throw result.error;
+    if (editingItemId && !result.data) {
+      throw new Error("Карточку не удалось обновить. Возможно, она уже удалена.");
+    }
 
-    activeCategory = "all";
-    document.querySelectorAll(".nav-item").forEach((button) => (
-      button.classList.toggle("active", button.dataset.category === "all")
-    ));
-    searchInput.value = "";
+    if (existingItem?.imagePath && existingItem.imagePath !== imagePath) {
+      const { error: cleanupError } = await client.storage.from("item-images").remove([existingItem.imagePath]);
+      if (cleanupError) {
+        console.error("Could not remove the replaced image:", cleanupError);
+        showLoadStatus("Карточка обновлена, но старый скриншот не удалось удалить из хранилища.");
+      }
+    }
+
+    if (!editingItemId) {
+      activeCategory = "all";
+      document.querySelectorAll(".nav-item").forEach((button) => (
+        button.classList.toggle("active", button.dataset.category === "all")
+      ));
+      searchInput.value = "";
+    }
+    if (detailDialog.open) detailDialog.close();
     addDialog.close();
     await refreshItems();
   } catch (error) {
     console.error("Could not save cloud item:", error);
-    if (imagePath) {
-      const { error: cleanupError } = await client.storage.from("item-images").remove([imagePath]);
+    if (uploadedImagePath) {
+      const { error: cleanupError } = await client.storage.from("item-images").remove([uploadedImagePath]);
       if (cleanupError) console.error("Could not clean up an unused uploaded image:", cleanupError);
     }
     aiStatus.textContent = error.message || "Не получилось сохранить карточку. Попробуй ещё раз.";
@@ -501,6 +549,72 @@ async function savePreparedCard(event) {
   } finally {
     saveButton.disabled = false;
   }
+}
+
+function showLoadStatus(message) {
+  const status = document.querySelector("#load-status");
+  status.textContent = message;
+  status.classList.remove("hidden");
+}
+
+function openEditDialog(id) {
+  const item = items.find((entry) => entry.id === id);
+  if (!item) return;
+  resetDraft();
+  editingItemId = item.id;
+  document.querySelector("#dialog-title").textContent = "Изменим карточку.";
+  document.querySelector("#dialog-eyebrow").textContent = "РЕДАКТИРОВАНИЕ";
+  entryText.value = item.text;
+  if (item.image) {
+    document.querySelector("#image-preview").src = item.image;
+    document.querySelector("#image-preview-wrap").classList.remove("hidden");
+    document.querySelector("#file-name").textContent = "Сохранённый скриншот";
+  }
+  updatePreparedCard({
+    category: item.category,
+    title: item.title,
+    summary: item.summary,
+    details: item.details,
+    tags: item.tags,
+    sourceUrl: item.sourceUrl,
+  });
+  saveButton.innerHTML = "Сохранить изменения <span>→</span>";
+  aiStatus.textContent = "Измени поля карточки и сохрани. Скриншот можно оставить, заменить или убрать.";
+  detailDialog.close();
+  addDialog.showModal();
+  document.querySelector("#preview-title").focus();
+}
+
+async function deleteItem(id) {
+  const item = items.find((entry) => entry.id === id);
+  if (!item || !window.confirm(`Удалить карточку «${item.title}»? Это действие нельзя отменить.`)) return;
+
+  const { data, error } = await client.from("items")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", currentUser.id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("Could not delete cloud item:", error);
+    showLoadStatus("Не удалось удалить карточку. Проверь подключение и попробуй ещё раз.");
+    return;
+  }
+  if (!data) {
+    showLoadStatus("Карточка не найдена или уже удалена. Обновляю библиотеку.");
+    await refreshItems();
+    return;
+  }
+
+  detailDialog.close();
+  if (item.imagePath) {
+    const { error: cleanupError } = await client.storage.from("item-images").remove([item.imagePath]);
+    if (cleanupError) {
+      console.error("Could not remove deleted item's image:", cleanupError);
+      showLoadStatus("Карточка удалена, но её скриншот не удалось убрать из хранилища.");
+    }
+  }
+  await refreshItems();
 }
 
 function showDetails(id) {
@@ -549,7 +663,7 @@ searchInput.addEventListener("input", render);
 analyzeButton.addEventListener("click", prepareCard);
 addForm.addEventListener("submit", savePreparedCard);
 
-for (const selector of ["#preview-category", "#preview-title", "#preview-summary", "#preview-details"]) {
+for (const selector of ["#preview-category", "#preview-title", "#preview-summary", "#preview-tags", "#preview-details"]) {
   document.querySelector(selector).addEventListener("input", updateCardPreview);
   document.querySelector(selector).addEventListener("change", updateCardPreview);
 }
@@ -562,7 +676,18 @@ document.querySelector("#sort-button").addEventListener("click", (event) => {
 
 cardGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-open-item]");
-  if (button) showDetails(button.dataset.openItem);
+  const editButton = event.target.closest("[data-edit-item]");
+  const deleteButton = event.target.closest("[data-delete-item]");
+  if (editButton) openEditDialog(editButton.dataset.editItem);
+  else if (deleteButton) void deleteItem(deleteButton.dataset.deleteItem);
+  else if (button) showDetails(button.dataset.openItem);
+});
+
+document.querySelector("#detail-body").addEventListener("click", (event) => {
+  const editButton = event.target.closest("[data-edit-item]");
+  const deleteButton = event.target.closest("[data-delete-item]");
+  if (editButton) openEditDialog(editButton.dataset.editItem);
+  else if (deleteButton) void deleteItem(deleteButton.dataset.deleteItem);
 });
 
 entryImage.addEventListener("change", () => {
@@ -584,6 +709,7 @@ entryImage.addEventListener("change", () => {
     entryImage.value = "";
     return;
   }
+  removeExistingImage = false;
 
   const reader = new FileReader();
   pendingImageData = undefined;
@@ -611,10 +737,11 @@ entryImage.addEventListener("change", () => {
 
 document.querySelector("#remove-image").addEventListener("click", () => {
   pendingImageData = undefined;
+  removeExistingImage = Boolean(editingItemId);
   entryImage.value = "";
   document.querySelector("#image-preview-wrap").classList.add("hidden");
   document.querySelector("#file-name").textContent = "Прикрепить скриншот";
-  invalidatePreparedCard();
+  if (!editingItemId) invalidatePreparedCard();
 });
 
 function invalidatePreparedCard() {
