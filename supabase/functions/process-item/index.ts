@@ -90,7 +90,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
-    const geminiResponse = await fetch(
+    const geminiResponse = await fetchWithRetry(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
       {
         method: "POST",
@@ -113,7 +113,11 @@ Deno.serve(async (request: Request) => {
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text();
       console.error("Gemini request failed:", geminiResponse.status, errorText.slice(0, 1000));
-      return jsonResponse({ error: "The AI service could not prepare the card. Try again shortly." }, 502);
+      return jsonResponse({
+        error: geminiResponse.status === 503 || geminiResponse.status === 429
+          ? "Gemini is temporarily busy. Please wait a moment and try again."
+          : "The AI service could not prepare the card. Try again shortly.",
+      }, 502);
     }
 
     const result = await geminiResponse.json();
@@ -158,4 +162,38 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
     status,
     headers: { ...corsHeaders, "content-type": "application/json" },
   });
+}
+
+async function fetchWithRetry(url: string, init: RequestInit, maxAttempts = 3): Promise<Response> {
+  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(url, init);
+    } catch (error) {
+      if (attempt === maxAttempts - 1) throw error;
+      console.warn(`Gemini network request failed; retrying (${attempt + 1}/${maxAttempts - 1}).`);
+      await wait(750 * (2 ** attempt));
+      continue;
+    }
+
+    if (!retryableStatuses.has(response.status) || attempt === maxAttempts - 1) {
+      return response;
+    }
+
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 5000)
+      : 750 * (2 ** attempt);
+    console.warn(`Gemini returned ${response.status}; retrying (${attempt + 1}/${maxAttempts - 1}).`);
+    await response.body?.cancel();
+    await wait(delay);
+  }
+
+  throw new Error("Gemini retries exhausted without a response.");
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
